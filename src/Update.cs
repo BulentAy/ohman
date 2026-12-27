@@ -24,8 +24,9 @@ namespace Ohman {
     }
 
     public static partial class Update {
-        public const string Repo = "P4R1H/Ohman";
-        public const string RepoUrl = "https://github.com/" + Repo;
+        // This fork asks its own releases: an upstream build would replace it and take its changes away.
+        public const string Repo = "BulentAy/ohman";
+        public const string RepoUrl = "https://github.com/P4R1H/ohman";      // the project page stays upstream's
         public static string ReleasesUrl { get { return "https://github.com/" + Repo + "/releases/latest"; } }
         // ---------- asking ----------
         /// <summary>The newest release, or null when the check failed.</summary>

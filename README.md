@@ -1,3 +1,5 @@
+> **Fork.** Changed from [P4R1H/ohman](https://github.com/P4R1H/ohman) (December 2026): the fan curve shows rpm next to percent, and update checks look at this fork's releases.
+
 <p align="center"><img src="docs/hero.png" alt="The Ohman window: modes, live temperatures and fan speeds, a fan curve, the keyboard lighting editor and a benchmark result"></p>
 
 <p align="center">

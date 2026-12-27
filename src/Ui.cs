@@ -625,7 +625,7 @@ namespace Ohman {
             };
             curveWhich = new LinkSeg(new[] { "CPU", "GPU" }, 12, 13, 3, null); curveWhichHost.Child = curveWhich;
             curveWhich.Picked += delegate(int i) { curveGpu = i == 1; RefreshFans(true); };
-            curveView = new CurveView { Floor = E.P.Curve.Floor, Ceiling = E.P.Curve.Ceiling, Temps = Engine.CurveTemps, Levels = (int[])E.S.Cur.CurveLevels.Clone() };
+            curveView = new CurveView { Floor = E.P.Curve.Floor, Ceiling = E.P.Curve.Ceiling, RpmPerLevel = E.P.RpmPerLevel, Temps = Engine.CurveTemps, Levels = (int[])E.S.Cur.CurveLevels.Clone() };
             F<Border>("CurveHost").Child = curveView;
             curveDebounce = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(250) };
             // Pending from the moment the debounce fires until the worker has saved it: a refresh in between used to

@@ -1,7 +1,8 @@
 ﻿// SPDX-License-Identifier: GPL-3.0-or-later
 // Ohman: the fan curve graph: seven points on a temperature axis, dragged vertically. The y axis is percent of the
-// fan's top speed. What the chip reads right now is a dot on the curve with a label above it, so the number the fans
-// are following is always legible. Read-only it shows a curve without handles (Auto and Max).
+// fan's top speed, and every point carries its own speed in rpm. What the chip reads right now is a dot on the curve
+// with a label above it, so the number the fans are following is always legible. Read-only it shows a curve without
+// handles (Auto and Max).
 using System;
 using System.Globalization;
 using System.Windows;
@@ -15,6 +16,7 @@ namespace Ohman {
         public int[] Temps = { 30, 40, 50, 60, 70, 80, 90 };
         public int[] Levels = { 18, 20, 24, 30, 38, 48, 57 };
         public int Floor = 18, Ceiling = 57, UserFloor = 0;   // UserFloor > Floor: the lowest level the curve may drive (drawn as a line)
+        public int RpmPerLevel;                      // what one level is worth in rpm; 0 = this model's levels are a percentage, no rpm is shown
         public bool ReadOnly;
         public double LiveTemp = double.NaN;
         public int LiveLevel = -1;
@@ -120,17 +122,37 @@ namespace Ohman {
                     double r = (i == drag || i == hover) ? 6 : 4.5;
                     dc.DrawEllipse(Bg, new Pen(accent, 2.5), new Point(X(Temps[i]), Y(Levels[i])), r, r);
                 }
+            bool live = !double.IsNaN(LiveTemp) && LiveLevel > 0;
+            double lx = live ? Math.Round(X(Math.Max(Temps[0], Math.Min(Temps[Temps.Length - 1], LiveTemp)))) + 0.5 : 0;
+            double ly = live ? Y(Math.Max(Floor, Math.Min(Ceiling, LiveLevel))) : 0;
+            if (RpmPerLevel > 0) DrawRpm(dc, live, new Point(lx, ly));
             // where the chips are right now: a line down the graph, a dot on the curve, and the reading above it
-            if (double.IsNaN(LiveTemp) || LiveLevel <= 0) { StopPulse(); return; }
-            double lx = Math.Round(X(Math.Max(Temps[0], Math.Min(Temps[Temps.Length - 1], LiveTemp)))) + 0.5;
-            double ly = Y(Math.Max(Floor, Math.Min(Ceiling, LiveLevel)));
+            if (!live) { StopPulse(); return; }
             dc.DrawLine(new Pen(Live, 1) { DashStyle = new DashStyle(new double[] { 3, 4 }, 0) }, new Point(lx, PillH), new Point(lx, PillH + PlotH));
             DrawPulse(dc, new Point(lx, ly), ac);
             dc.DrawEllipse(accent, new Pen(Ui.Brush("#FCFAF9"), 2), new Point(lx, ly), 4, 4);
-            var label = Text((int)Math.Round(LiveTemp) + "° → " + (int)Math.Round(100.0 * LiveLevel / Ceiling) + "%", 10, PillFg);
+            var label = Text((int)Math.Round(LiveTemp) + "° → " + (int)Math.Round(100.0 * LiveLevel / Ceiling) + "%" + (RpmPerLevel > 0 ? " · " + Rpm(LiveLevel) + " rpm" : ""), 10, PillFg);
             double pw = label.Width + 14, px = Math.Max(X0, Math.Min(X1 - pw, lx - pw / 2));
             dc.DrawRoundedRectangle(PillBg, null, new Rect(px, 0, pw, 16), 5, 5);
             dc.DrawText(label, new Point(px + 7, (16 - label.Height) / 2));
+        }
+
+        string Rpm(int level) { return (level * RpmPerLevel).ToString(CultureInfo.InvariantCulture); }
+        /// <summary>Each point's speed in rpm, above the point. Below it where there is no room above (the top of the
+        /// plot is the live reading's own strip) or where the live dot already sits.</summary>
+        void DrawRpm(DrawingContext dc, bool live, Point dot) {
+            for (int i = 0; i < Temps.Length; i++) {
+                var ft = Text(Rpm(Levels[i]), 10, i == drag || i == hover ? PillFg : Axis);
+                double x = X(Temps[i]), y = Y(Levels[i]);
+                double above = y - 9 - ft.Height, below = y + 9;
+                // where the line climbs steeply out of the point it would run through a centred number: move it left
+                bool steep = i + 1 < Temps.Length && (y - Y(Levels[i + 1])) / (X(Temps[i + 1]) - x) * ft.Width / 2 > 7;
+                double tx = Math.Max(X0 + 2, Math.Min(X1 - ft.Width, steep ? x - ft.Width + 2 : x - ft.Width / 2));
+                bool dotAbove = live && dot.X > tx - 8 && dot.X < tx + ft.Width + 8 && dot.Y > above - 8 && dot.Y < y;
+                bool under = (above < PillH || dotAbove) && below + ft.Height <= PillH + PlotH;
+                if (!under) dc.DrawRectangle(Bg, null, new Rect(tx - 1, above + 1, ft.Width + 2, ft.Height - 2));      // keeps the grid lines out of the digits
+                dc.DrawText(ft, new Point(tx, under ? below : above));
+            }
         }
 
         int HandleAt(Point p) {
